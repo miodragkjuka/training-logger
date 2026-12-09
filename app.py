@@ -205,7 +205,7 @@ def get_workout(id):
 
     return jsonify(workout), 200
 
-@app.rotue("/workout/<id>", methods=["PUT"])
+@app.route("/workouts/<id>", methods=["PUT"])
 def update_workout(id):
     data = request.get_json()
     date = data["date"]
@@ -226,7 +226,7 @@ def update_workout(id):
     if updated == 0:
         return jsonify({"message": "Workout not found!"}), 404
     
-    return jsonify({"message": "Workout updated successfully"}), 201
+    return jsonify({"message": "Workout updated successfully"}), 200
     
 @app.route("/workouts/<id>", methods=["DELETE"])
 def delete_workout(id):
@@ -303,7 +303,7 @@ def create_entry(id):
  
     return jsonify({"message": "Entry created successfully", "entry_id": entry_id}), 201
 
-@app.request("/entries/<id>", methods="PUT")
+@app.request("/entries/<id>", methods=["PUT"])
 def update_entry(id):
     data = request.get_json()
     exercise_name = data.get("exercise_name")
@@ -350,4 +350,4 @@ def delete_entry(id):
     if deleted == 0:
         return jsonify({"message": "Entry not found"}), 404
 
-    
+    return jsonify({"message": "Entry deleted successfully"}), 200
