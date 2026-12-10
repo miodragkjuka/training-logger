@@ -63,7 +63,10 @@ def init_db():
     cur.close()
     conn.close()
 
-    # method=POST -> Create a new user
+
+# method=POST -> Create a new user
+
+
 @app.route("/users", methods=["POST"])
 def create_user():
     # Request is Flask's object holding the incoming HTTP call's details;
@@ -91,9 +94,11 @@ def create_user():
     # takes a Python dict and converts it into a proper JSON HTTP response body
     return jsonify({"message": "User created successfully"}), 201
 
+
 # POST /login will take an email + password, look up the user by email,
 # and check the password against the stored hash using check_password_hash() (from werkzeug.security — the sibling
 # function to generate_password_hash() you've already used). If it matches, it confirms identity.
+
 
 @app.route("/login", methods=["POST"])
 def login():
@@ -103,9 +108,9 @@ def login():
 
     conn = get_db_connection()
     cur = conn.cursor()
-    
+
     cur.execute("SELECT id, password_hash FROM users WHERE email = %s", (email,))
-    
+
     user = cur.fetchone()
     cur.close()
     conn.close()
@@ -119,12 +124,46 @@ def login():
         return jsonify({"message": "Invalid email or password"}), 401
 
     return jsonify({"message": "Login successful", "user_id": user_id}), 200
- 
- 
+
+
 # Why bother returning the new id in the response at all? Because whoever called this
-# endpoint (a frontend) will likely want to immediately do something with that specific workout next — 
-# like navigate to GET /workouts/14 or 
-# let the user add exercise entries to it — and they have no way to know what id Postgres assigned unless you hand it back. 
+# endpoint (a frontend) will likely want to immediately do something with that specific workout next —
+# like navigate to GET /workouts/14 or
+# let the user add exercise entries to it — and they have no way to know what id Postgres assigned unless you hand it back.
+
+
+# request.args is Flask's way of reading what comes after that ?. request.args.get("user_id") specifically reads the
+# value tied to the name user_id in that query string — giving you "1" (as a string, worth noting — not an integer).
+@app.route("/workouts", methods=["GET"])
+def get_workouts():
+    user_id = request.args.get("user_id")
+
+    conn = get_db_connection()
+    cur = conn.cursor()
+
+    cur.execute(
+        "SELECT id, user_id, date, notes FROM workouts WHERE user_id = %s",
+        (user_id,),
+    )
+    rows = cur.fetchall()
+
+    cur.close()
+    conn.close()
+
+    workouts = []
+    for row in rows:
+        workouts.append(
+            {
+                "id": row[0],
+                "user_id": row[1],
+                "date": row[2].isoformat(),
+                "notes": row[3],
+            }
+        )
+
+    return jsonify(workouts), 200
+
+
 @app.route("/workouts", methods=["POST"])
 def create_workout():
     data = request.get_json()
@@ -132,53 +171,29 @@ def create_workout():
     date = data["date"]
     # get("notes") returns none if notes are empty
     notes = data.get("notes")
-    
+
     conn = get_db_connection()
     cur = conn.cursor()
-    
-    #RETURNING id tells Postgres: "after you insert this row, hand me back the value of its id column."
-    # Here's why it's needed. Normally, INSERT just inserts — it doesn't give you anything back. 
+
+    # RETURNING id tells Postgres: "after you insert this row, hand me back the value of its id column."
+    # Here's why it's needed. Normally, INSERT just inserts — it doesn't give you anything back.
     # But id in your workouts table is SERIAL, meaning Postgres auto-generates it (1, 2, 3, ...) at the moment of insertion
-    cur.execute( "INSERT INTO workouts (user_id, date, notes) VALUES (%s, %s, %s) RETURNING id",
-                (user_id, date, notes),
-                )
+    cur.execute(
+        "INSERT INTO workouts (user_id, date, notes) VALUES (%s, %s, %s) RETURNING id",
+        (user_id, date, notes),
+    )
     workout_id = cur.fetchone()[0]
 
     conn.commit()
     cur.close()
     conn.close()
-    
-    return jsonify({"message": "Workout created successfully", "workout_id": workout_id}), 201
 
-# request.args is Flask's way of reading what comes after that ?. request.args.get("user_id") specifically reads the 
-# value tied to the name user_id in that query string — giving you "1" (as a string, worth noting — not an integer).
-@app.route("/workouts", methods=["GET"])
-def get_workouts():
-    user_id = request.args.get("user_id")
-    
-    conn = get_db_connection()
-    cur = conn.cursor()
-    
-    cur.execute(
-        "SELECT id, user_id, date, notes FROM workouts WHERE user_id = %s",
-        (user_id,),
+    return (
+        jsonify({"message": "Workout created successfully", "workout_id": workout_id}),
+        201,
     )
-    rows = cur.fetchall()
-    
-    cur.close()
-    conn.close()
-    
-    workouts = []
-    for row in rows:
-        workouts.append({
-            "id": row[0],
-            "user_id": row[1],
-            "date": row[2].isoformat(),
-            "notes": row[3],
-        })
-    
-    return jsonify(workouts), 200
-    
+
+
 @app.route("/workouts/<id>", methods=["GET"])
 def get_workout(id):
     conn = get_db_connection()
@@ -205,46 +220,50 @@ def get_workout(id):
 
     return jsonify(workout), 200
 
+
 @app.route("/workouts/<id>", methods=["PUT"])
 def update_workout(id):
     data = request.get_json()
     date = data["date"]
     notes = data.get("notes")
-    
+
     conn = get_db_connection()
     cur = conn.cursor()
-    
-    cur.execute( "UPDATE workouts SET date = %s, notes = %s WHERE id = %s",
-                (date, notes, id),
-                )
+
+    cur.execute(
+        "UPDATE workouts SET date = %s, notes = %s WHERE id = %s",
+        (date, notes, id),
+    )
     updated = cur.rowcount
 
     conn.commit()
     cur.close()
     conn.close()
-    
+
     if updated == 0:
         return jsonify({"message": "Workout not found!"}), 404
-    
+
     return jsonify({"message": "Workout updated successfully"}), 200
-    
+
+
 @app.route("/workouts/<id>", methods=["DELETE"])
 def delete_workout(id):
     conn = get_db_connection()
     cur = conn.cursor()
-    
-    cur.execute("DELETE FROM workouts WHERE id = %s",(id,))
-    
+
+    cur.execute("DELETE FROM exercise_entries WHERE workout_id = %s", (id,))
+    cur.execute("DELETE FROM workouts WHERE id = %s", (id,))
     deleted = cur.rowcount
-    
+
     conn.commit()
     cur.close()
     conn.close()
-    
+
     if deleted == 0:
         return jsonify({"message": "Workout not found!"}), 404
-    
+
     return jsonify({"message": "Workout deleted successfully"}), 200
+
 
 @app.route("/workouts/<id>/entries", methods=["GET"])
 def get_entries(id):
@@ -262,23 +281,25 @@ def get_entries(id):
 
     entries = []
     for row in rows:
-        entries.append({
-            "id": row[0],
-            "workout_id": row[1],
-            "exercise_name": row[2],
-            "sets": row[3],
-            "reps": row[4],
-            "weight": float(row[5]) if row[5] is not None else None,
-            "notes": row[6],
-        })
+        entries.append(
+            {
+                "id": row[0],
+                "workout_id": row[1],
+                "exercise_name": row[2],
+                "sets": row[3],
+                "reps": row[4],
+                "weight": float(row[5]) if row[5] is not None else None,
+                "notes": row[6],
+            }
+        )
 
     return jsonify(entries), 200
-    
-    
+
+
 @app.route("/workouts/<id>/entries", methods=["POST"])
 def create_entry(id):
     data = request.get_json()
-    exercise_name = data.get("exercise_name")
+    exercise_name = data["exercise_name"]
     sets = data.get("sets")
     reps = data.get("reps")
     weight = data.get("weight")
@@ -300,21 +321,22 @@ def create_entry(id):
     conn.commit()
     cur.close()
     conn.close()
- 
+
     return jsonify({"message": "Entry created successfully", "entry_id": entry_id}), 201
 
-@app.request("/entries/<id>", methods=["PUT"])
+
+@app.route("/entries/<id>", methods=["PUT"])
 def update_entry(id):
     data = request.get_json()
-    exercise_name = data.get("exercise_name")
+    exercise_name = data["exercise_name"]
     sets = data.get("sets")
     reps = data.get("reps")
     weight = data.get("weight")
     notes = data.get("notes")
-    
+
     conn = get_db_connection()
     cur = conn.cursor()
-    
+
     cur.execute(
         """
         UPDATE exercise_entries
@@ -323,17 +345,18 @@ def update_entry(id):
         """,
         (exercise_name, sets, reps, weight, notes, id),
     )
-    
+
     updated = cur.rowcount
-    
+
     conn.commit()
     cur.close()
     conn.close()
-    
+
     if updated == 0:
         return jsonify({"message": "Entry not found"}), 404
 
     return jsonify({"message": "Entry updated successfully"}), 200
+
 
 @app.route("/entries/<id>", methods=["DELETE"])
 def delete_entry(id):
