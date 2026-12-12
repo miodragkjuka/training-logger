@@ -1,10 +1,12 @@
 from flask import Flask, request, jsonify
+from flask_cors import CORS
 from werkzeug.security import generate_password_hash, check_password_hash
 
 import os
 import psycopg2
 
 app = Flask(__name__)  # this creates your actual Flask application object.
+CORS(app)
 
 
 # This is a decorator — the @ syntax attaches extra behavior to the function defined right below it.
