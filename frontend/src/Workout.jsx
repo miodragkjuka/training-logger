@@ -13,6 +13,17 @@ function Workout({ workout, onDelete }) {
   const [reps, setReps] = useState("");
   const [weight, setWeight] = useState("");
   const [notes, setNotes] = useState("");
+  const [editingId, setEditingId] = useState(null);
+
+  
+  const [editExerciseName, setEditExerciseName] = useState("");
+  const [editSets, setEditSets] = useState("");
+  const [editReps, setEditReps] = useState("");
+  const [editWeight, setEditWeight] = useState("");
+  const [editNotes, setEditNotes] = useState("");
+
+
+  
 
   function loadEntries() {
     fetch(`http://localhost:5000/workouts/${workout.id}/entries`)
@@ -23,6 +34,16 @@ function Workout({ workout, onDelete }) {
   function handleClick() {
     loadEntries();
     setShowEntries(!showEntries);
+  }
+
+  function handleDelete(id){
+    fetch(`http://localhost:5000/entries/${id}`, {
+      method: "DELETE"
+    })
+      .then((response) => response.json())
+      .then(() => {
+        loadEntries();
+      });
   }
 
   function addEntry(e) {
@@ -46,6 +67,25 @@ function Workout({ workout, onDelete }) {
         setReps("");
         setWeight("");
         setNotes("");
+        loadEntries();
+      });
+  }
+
+  function saveEdit(id) {
+    fetch(`http://localhost:5000/entries/${id}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        exercise_name: editExerciseName,
+        sets: toNumberOrNull(editSets),
+        reps: toNumberOrNull(editReps),
+        weight: toNumberOrNull(editWeight),
+        notes: editNotes === "" ? null : editNotes,
+      }),
+    })
+      .then((response) => response.json())
+      .then(() => {
+        setEditingId(null);
         loadEntries();
       });
   }
@@ -96,14 +136,59 @@ function Workout({ workout, onDelete }) {
           </form>
 
           <ul>
-            {entries.map((entry) => (
-              <li key={entry.id}>
-                {entry.exercise_name}
-                {entry.sets != null && entry.reps != null && ` — ${entry.sets}x${entry.reps}`}
-                {entry.weight != null && ` — ${entry.weight} kg`}
-                {entry.notes && ` — ${entry.notes}`}
-              </li>
-            ))}
+            {entries.map((entry) =>
+              entry.id === editingId ? (
+                <li key={entry.id}>
+                  <input
+                    type="text"
+                    value={editExerciseName}
+                    onChange={(e) => setEditExerciseName(e.target.value)}
+                  />
+                  <input
+                    type="number"
+                    value={editSets}
+                    onChange={(e) => setEditSets(e.target.value)}
+                  />
+                  <input
+                    type="number"
+                    value={editReps}
+                    onChange={(e) => setEditReps(e.target.value)}
+                  />
+                  <input
+                    type="number"
+                    value={editWeight}
+                    onChange={(e) => setEditWeight(e.target.value)}
+                  />
+                  <input
+                    type="text"
+                    value={editNotes}
+                    onChange={(e) => setEditNotes(e.target.value)}
+                  />
+                  <button onClick={() => saveEdit(entry.id)}>Save</button>
+                  <button onClick={() => setEditingId(null)}>Cancel</button>
+                </li>
+              ) : (
+                <li key={entry.id}>
+                  {entry.exercise_name}
+                  {entry.sets != null && entry.reps != null && ` — ${entry.sets}x${entry.reps}`}
+                  {entry.weight != null && ` — ${entry.weight} kg`}
+                  {entry.notes && ` — ${entry.notes}`}
+                  <button onClick={() => handleDelete(entry.id)}>Delete</button>
+                  <button
+                    onClick={() => {
+                      setEditingId(entry.id);
+                      setEditExerciseName(entry.exercise_name);
+                      setEditSets(entry.sets ?? "");
+                      setEditReps(entry.reps ?? "");
+                      setEditWeight(entry.weight ?? "");
+                      setEditNotes(entry.notes ?? "");
+                    }}
+                  >
+                    Edit
+                  </button>
+                </li>
+              )
+            )}
           </ul>
         </>
       )}
