@@ -5,7 +5,7 @@ function toNumberOrNull(value) {
   return value === "" ? null : Number(value);
 }
 
-function Workout({ workout, onDelete }) {
+function Workout({ workout, onDelete, loadWorkouts }) {
   const [entries, setEntries] = useState([]);
   const [showEntries, setShowEntries] = useState(false);
   const [exerciseName, setExerciseName] = useState("");
@@ -21,6 +21,10 @@ function Workout({ workout, onDelete }) {
   const [editReps, setEditReps] = useState("");
   const [editWeight, setEditWeight] = useState("");
   const [editNotes, setEditNotes] = useState("");
+
+  const [editingWorkoutId, setEditingWorkoutId] = useState(null);
+  const [editDate, setEditDate] = useState("");
+  const [editWorkoutNotes, setEditWorkoutNotes] = useState("");
 
 
   
@@ -71,6 +75,22 @@ function Workout({ workout, onDelete }) {
       });
   }
 
+  function saveWorkoutEdit(){
+    fetch(`http://localhost:5000/workouts/${workout.id}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json"},
+      body: JSON.stringify({
+        date: editDate,
+        notes: editWorkoutNotes,
+      }),
+    })
+      .then((response) => response.json())
+      .then(() => {
+        setEditingWorkoutId(null);
+        loadWorkouts();
+      })
+  }
+
   function saveEdit(id) {
     fetch(`http://localhost:5000/entries/${id}`, {
       method: "PUT",
@@ -92,12 +112,37 @@ function Workout({ workout, onDelete }) {
 
   return (
     <li>
-      {workout.date} — {workout.notes}
+      {workout.id === editingWorkoutId ? (
+        <>
+        <input
+          type="date"
+          value={editDate}
+          onChange={(e) => setEditDate(e.target.value) }
+        />
+        <input
+          type="text"
+          value={editWorkoutNotes}
+          onChange={(e) => setEditWorkoutNotes(e.target.value) }
+        />
+        <button onClick={() => saveWorkoutEdit(workout.id)}>Save</button>
+        <button onClick={() => setEditingWorkoutId(null)}>Cancel</button>
+        </>
+      ):(
+        <>
+        {workout.date} — {workout.notes}
       <button onClick={handleClick}>
         {showEntries ? "Hide entries" : "Show entries"}
       </button>
+      <button
+      onClick={() => {
+        setEditingWorkoutId(workout.id)
+        setEditDate(workout.date)
+        setEditWorkoutNotes(workout.notes)
+      }}
+      >Edit</button>
       <button onClick={() => onDelete(workout.id)}>Delete</button>
-
+      </>
+      )}
       {showEntries && (
         <>
           <form onSubmit={addEntry}>

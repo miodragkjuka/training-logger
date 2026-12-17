@@ -7,6 +7,8 @@ function App() {
   const [date, setDate] = useState("");
   const [notes, setNotes] = useState("");
 
+  
+
   function loadWorkouts() {
     fetch("http://localhost:5000/workouts?user_id=1")
       .then((response) => response.json())
@@ -65,7 +67,7 @@ function App() {
 
       <ul>
         {workouts.map((workout) => (
-          <Workout key={workout.id} workout={workout} onDelete={handleDelete} />
+          <Workout key={workout.id} workout={workout} onDelete={handleDelete} loadWorkouts={loadWorkouts}/>
         ))}
       </ul>
     </div>
